@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SQA Test Cases Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FFFBF5;
+    --surface: #FDF6EC;
+    --border: #E5D5C0;
+    --accent: #D97706;
+    --warn: #92400E;
+    --text: #3B1F0A;
+    --muted: #A07850;
+    --pass: #15803D;
+    --fail: #B91C1C;
+    --skip: #B45309;
+    --pending: #6B7280;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'Syne',sans-serif; min-height:100vh; overflow-x:hidden; }
+  .container { max-width:1400px; margin:0 auto; padding:0 16px; position:relative; z-index:1; }
+
+  /* HEADER */
+  header { border-bottom:1px solid var(--border); padding:12px 0; position:sticky; top:0; background:rgba(255,251,245,0.97); backdrop-filter:blur(10px); z-index:100; }
+  .header-inner { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .logo { display:flex; align-items:center; gap:10px; }
+  .logo-icon { width:34px; height:34px; background:linear-gradient(135deg,var(--accent),#92400E); border-radius:8px; display:flex; align-items:center; justify-content:center; font-family:'JetBrains Mono',monospace; font-weight:700; font-size:12px; color:#fff; flex-shrink:0; }
+  .logo-text { font-size:18px; font-weight:600; letter-spacing:-0.5px; white-space:nowrap; color:var(--text); }
+  .logo-text span { color:var(--accent); }
+  .header-stats { display:flex; gap:14px; font-family:'JetBrains Mono',monospace; font-size:12px; flex-wrap:wrap; }
+  .hstat { display:flex; align-items:center; gap:5px; white-space:nowrap; color:var(--text); }
+  .hstat-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+
+  /* PROGRESS */
+  .progress-section { padding:16px 0; border-bottom:1px solid var(--border); }
+  .progress-label { display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px; margin-bottom:8px; font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted); }
+  .progress-bar { height:6px; background:var(--border); border-radius:3px; overflow:hidden; display:flex; }
+  .progress-fill { height:100%; border-radius:3px; transition:width 0.8s ease; }
+
+  /* SUMMARY CARDS */
+  .summary-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; padding:14px 0; }
+  .summary-card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px 10px; position:relative; overflow:hidden; cursor:pointer; transition:border-color 0.2s,transform 0.15s; text-align:center; }
+  .summary-card:hover { transform:translateY(-2px); border-color:var(--accent); }
+  .summary-card.active { border-color:var(--accent); }
+  .summary-card::after { content:''; position:absolute; bottom:0; left:0; right:0; height:3px; }
+  .card-pass::after { background:var(--pass); }
+  .card-fail::after { background:var(--fail); }
+  .card-skip::after { background:var(--skip); }
+  .card-pending::after { background:var(--pending); }
+  .card-all::after { background:var(--accent); }
+  .card-count { font-size:24px; font-weight:600; line-height:1; margin-bottom:3px; }
+  .card-pass .card-count { color:var(--pass); }
+  .card-fail .card-count { color:var(--fail); }
+  .card-skip .card-count { color:var(--skip); }
+  .card-pending .card-count { color:var(--pending); }
+  .card-all .card-count { color:var(--accent); }
+  .card-label { font-size:9px; color:var(--muted); letter-spacing:0.4px; text-transform:uppercase; font-family:'JetBrains Mono',monospace; }
+
+  /* CONTROLS */
+  .controls { display:flex; flex-direction:column; gap:8px; padding:12px 0; }
+  .search-box { width:100%; background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:10px 14px; color:var(--text); font-family:'JetBrains Mono',monospace; font-size:12px; outline:none; transition:border-color 0.2s; }
+  .search-box:focus { border-color:var(--accent); }
+  .search-box::placeholder { color:var(--muted); }
+  .filter-row { display:flex; gap:6px; flex-wrap:wrap; }
+  .filter-btn { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:8px 12px; color:var(--muted); font-family:'JetBrains Mono',monospace; font-size:11px; cursor:pointer; transition:all 0.2s; white-space:nowrap; flex-shrink:0; }
+  .filter-btn:hover { border-color:var(--accent); color:var(--accent); }
+  .filter-btn.active { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  select.filter-btn { cursor:pointer; }
+
+  /* BADGES */
+  .badge { display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:20px; font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:700; text-transform:uppercase; white-space:nowrap; }
+  .badge-dot { width:5px; height:5px; border-radius:50%; flex-shrink:0; }
+  .badge-pass { background:rgba(21,128,61,0.12); color:var(--pass); }
+  .badge-pass .badge-dot { background:var(--pass); }
+  .badge-fail { background:rgba(185,28,28,0.12); color:var(--fail); }
+  .badge-fail .badge-dot { background:var(--fail); }
+  .badge-skip { background:rgba(180,83,9,0.12); color:var(--skip); }
+  .badge-skip .badge-dot { background:var(--skip); }
+  .badge-pending { background:rgba(107,114,128,0.12); color:var(--pending); }
+  .badge-pending .badge-dot { background:var(--pending); animation:pulse 2s ease infinite; }
+  .badge-auth { background:rgba(217,119,6,0.1); color:var(--accent); font-size:10px; }
+  .badge-unauth { background:rgba(146,64,14,0.1); color:var(--warn); font-size:10px; }
+  .badge-both { background:rgba(160,120,80,0.1); color:var(--muted); font-size:10px; }
+  .priority-badge { font-family:'JetBrains Mono',monospace; font-size:9px; padding:2px 6px; border-radius:4px; font-weight:700; text-transform:uppercase; white-space:nowrap; }
+  .p-critical { background:rgba(185,28,28,0.12); color:var(--fail); }
+  .p-high { background:rgba(146,64,14,0.12); color:var(--warn); }
+  .p-medium { background:rgba(217,119,6,0.12); color:var(--accent); }
+  .p-low { background:rgba(107,114,128,0.12); color:var(--pending); }
+  .category-tag { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--muted); background:rgba(160,120,80,0.1); border:1px solid var(--border); padding:2px 7px; border-radius:4px; display:inline-block; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* DESKTOP TABLE */
+  .table-wrapper { background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:30px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  thead { background:#F5ECD8; border-bottom:1px solid var(--border); }
+  th { padding:11px 14px; text-align:left; font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px; font-weight:600; cursor:pointer; user-select:none; white-space:nowrap; }
+  th:hover { color:var(--accent); }
+  td { padding:10px 14px; border-bottom:1px solid rgba(229,213,192,0.6); vertical-align:middle; color:var(--text); }
+  tr:last-child td { border-bottom:none; }
+  tr:hover td { background:rgba(217,119,6,0.03); }
+  .tc-id { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--accent); font-weight:700; white-space:nowrap; }
+  .tc-title { font-weight:600; font-size:13px; line-height:1.3; color:var(--text); }
+  .tc-desc { font-size:11px; color:var(--muted); margin-top:2px; font-family:'JetBrains Mono',monospace; }
+  .action-btn { background:none; border:1px solid var(--border); border-radius:6px; padding:5px 8px; color:var(--muted); font-family:'JetBrains Mono',monospace; font-size:10px; cursor:pointer; transition:all 0.15s; white-space:nowrap; }
+  .action-btn:hover { border-color:var(--accent); color:var(--accent); background:rgba(217,119,6,0.05); }
+
+  /* MOBILE CARDS */
+  .mobile-cards { display:none; flex-direction:column; gap:10px; margin-bottom:30px; }
+  .m-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; }
+  .m-card-top { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+  .m-card-id { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--accent); font-weight:700; flex-shrink:0; }
+  .m-card-title { font-weight:600; font-size:14px; line-height:1.35; margin-bottom:4px; color:var(--text); }
+  .m-card-desc { font-size:11px; color:var(--muted); font-family:'JetBrains Mono',monospace; margin-bottom:10px; line-height:1.4; }
+  .m-card-tags { display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin-bottom:10px; }
+  .m-card-footer { display:flex; justify-content:flex-end; }
+
+  /* RESPONSIVE */
+  @media (max-width:700px) {
+    .table-wrapper { display:none; }
+    .mobile-cards { display:flex; }
+    .header-stats { display:none; }
+    .summary-grid { grid-template-columns:repeat(3,1fr); }
+    .logo-text { font-size:16px; }
+  }
+
+  /* FOOTER */
+  .footer { text-align:center; padding:18px; font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted); border-top:1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="container">
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-icon">SQA</div>
+        <div class="logo-text">Test<span>Suite</span></div>
+      </div>
+      <div class="header-stats">
+        <div class="hstat"><div class="hstat-dot" style="background:var(--pass)"></div><span id="h-pass">0 Pass</span></div>
+        <div class="hstat"><div class="hstat-dot" style="background:var(--fail)"></div><span id="h-fail">0 Fail</span></div>
+        <div class="hstat"><div class="hstat-dot" style="background:var(--skip)"></div><span id="h-skip">0 Skip</span></div>
+        <div class="hstat"><div class="hstat-dot" style="background:var(--pending)"></div><span id="h-pending">0 Pending</span></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <div class="progress-section">
+    <div class="progress-label">
+      <span>OVERALL PROGRESS</span>
+      <span id="progress-pct">0 / 550 executed</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="bar-pass" style="background:var(--pass);width:0%"></div>
+      <div class="progress-fill" id="bar-fail" style="background:var(--fail);width:0%"></div>
+      <div class="progress-fill" id="bar-skip" style="background:var(--skip);width:0%"></div>
+    </div>
+  </div>
+
+  <div class="summary-grid">
+    <div class="summary-card card-all" onclick="filterStatus('all')"><div class="card-count" id="cnt-all">550</div><div class="card-label">Total</div></div>
+    <div class="summary-card card-pass" onclick="filterStatus('pass')"><div class="card-count" id="cnt-pass">0</div><div class="card-label">Passed</div></div>
+    <div class="summary-card card-fail" onclick="filterStatus('fail')"><div class="card-count" id="cnt-fail">0</div><div class="card-label">Failed</div></div>
+    <div class="summary-card card-skip" onclick="filterStatus('skip')"><div class="card-count" id="cnt-skip">0</div><div class="card-label">Skipped</div></div>
+    <div class="summary-card card-pending" onclick="filterStatus('pending')"><div class="card-count" id="cnt-pending">0</div><div class="card-label">Pending</div></div>
+  </div>
+
+  <div class="controls">
+    <input class="search-box" type="text" id="searchBox" placeholder="Search by ID, title, category, auth state..." oninput="applyFilters()">
+    <div class="filter-row">
+      <button class="filter-btn active" onclick="filterStatus('all')" id="fb-all">ALL</button>
+      <button class="filter-btn" onclick="filterStatus('pass')" id="fb-pass">✅ PASS</button>
+      <button class="filter-btn" onclick="filterStatus('fail')" id="fb-fail">❌ FAIL</button>
+      <button class="filter-btn" onclick="filterStatus('skip')" id="fb-skip">⏭ SKIP</button>
+      <button class="filter-btn" onclick="filterStatus('pending')" id="fb-pending">⏳ PENDING</button>
+    </div>
+    <div class="filter-row">
+      <button class="filter-btn active" onclick="filterAuth('all')" id="fab-all">🔐 ALL AUTH</button>
+      <button class="filter-btn" onclick="filterAuth('authenticated')" id="fab-authenticated">✅ AUTHENTICATED</button>
+      <button class="filter-btn" onclick="filterAuth('unauthenticated')" id="fab-unauthenticated">🚫 UNAUTHENTICATED</button>
+      <button class="filter-btn" onclick="filterAuth('both')" id="fab-both">↔ BOTH</button>
+      <select class="filter-btn" id="catFilter" onchange="applyFilters()">
+        <option value="">ALL CATEGORIES</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Desktop Table -->
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:75px" onclick="sortTable('id')">ID ↕</th>
+          <th onclick="sortTable('title')">Test Case ↕</th>
+          <th style="width:130px" onclick="sortTable('category')">Category ↕</th>
+          <th style="width:120px" onclick="sortTable('auth')">Auth State ↕</th>
+          <th style="width:95px" onclick="sortTable('priority')">Priority ↕</th>
+          <th style="width:95px" onclick="sortTable('status')">Status ↕</th>
+          <th style="width:75px">Action</th>
+        </tr>
+      </thead>
+      <tbody id="testBody"></tbody>
+    </table>
+  </div>
+
+  <!-- Mobile Cards -->
+  <div class="mobile-cards" id="mobileCards"></div>
+</div>
+
+<div class="footer">SQA TestSuite · 550 Test Cases · Auth + GUI + Non-Functional · Tap "Cycle Status" to update</div>
+
+<script>
+const T = [
+  // AUTHENTICATION (TC001-TC015)
+  {id:'TC001',title:'Valid login with correct credentials',desc:'Email + password → dashboard',category:'Authentication',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC002',title:'Login with incorrect password',desc:'Should show error message',category:'Authentication',auth:'unauthenticated',priority:'critical',status:'pending'},
+  {id:'TC003',title:'Login with unregistered email',desc:'User not found error',category:'Authentication',auth:'unauthenticated',priority:'high',status:'pending'},
+  {id:'TC004',title:'Login with empty fields',desc:'Validation messages appear',category:'Authentication',auth:'unauthenticated',priority:'high',status:'pending'},
+  {id:'TC005',title:'Login with invalid email format',desc:'Format validation error',category:'Authentication',auth:'unauthenticated',priority:'medium',status:'pending'},
+  {id:'TC006',title:'Password field masking',desc:'Password shows dots/asterisks',category:'Authentication',auth:'unauthenticated',priority:'medium',status:'pending'},
+  {id:'TC007',title:'Remember Me functionality',desc:'Session persists after close',category:'Authentication',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC008',title:'Logout clears session',desc:'Cannot access protected pages after logout',category:'Authentication',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC009',title:'Forgot Password email sent',desc:'Reset link delivered',category:'Authentication',auth:'unauthenticated',priority:'high',status:'pending'},
+  {id:'TC010',title:'Forgot Password invalid email',desc:'Error shown gracefully',category:'Authentication',auth:'unauthenticated',priority:'medium',status:'pending'},
+  {id:'TC011',title:'Reset password with valid token',desc:'Password updated successfully',category:'Authentication',auth:'unauthenticated',priority:'high',status:'pending'},
+  {id:'TC012',title:'Reset password expired token',desc:'Token expiry error shown',category:'Authentication',auth:'unauthenticated',priority:'high',status:'pending'},
+  {id:'TC013',title:'Account lockout after 5 failed attempts',desc:'Brute force protection active',category:'Authentication',auth:'unauthenticated',priority:'critical',status:'pending'},
+  {id:'TC014',title:'Session timeout after inactivity',desc:'Auto-logout after idle period',category:'Authentication',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC015',title:'Multi-tab login consistency',desc:'Session shared across tabs',category:'Authentication',auth:'authenticated',priority:'medium',status:'pending'},
+  // REGISTRATION (TC016-TC028)
+  {id:'TC016',title:'Register with all valid fields',desc:'Account created successfully',category:'Registration',auth:'unauthenticated',priority:'critical',status:'pending'},
+  {id:'TC017',title:'Register with existing email',desc:'Duplicate email error',category:'Registration',auth:'unauthenticated',priority:'critical',status:'pending'},
+  {id:'TC018',title:'Register with weak password',desc:'Password strength warning shown',category:'Registration',auth:'unauthenticated',priority:'high',status:'pending'},
+  {id:'TC019',title:'Password and confirm mismatch',desc:'Mismatch validation shown',category:'Registration',auth:'unauthenticated',priority:'high',status:'pending'},
+  {id:'TC020',title:'Register with empty required fields',desc:'All validation messages shown',category:'Registration',auth:'unauthenticated',priority:'high',status:'pending'},
+  {id:'TC021',title:'Register with invalid phone number',desc:'Phone format validation',category:'Registration',auth:'unauthenticated',priority:'medium',status:'pending'},
+  {id:'TC022',title:'Email verification link sent on register',desc:'Verification email received',category:'Registration',auth:'unauthenticated',priority:'high',status:'pending'},
+  {id:'TC023',title:'Verify email with valid link',desc:'Account activated',category:'Registration',auth:'unauthenticated',priority:'high',status:'pending'},
+  {id:'TC024',title:'Verify email with expired link',desc:'Expiry error + resend option',category:'Registration',auth:'unauthenticated',priority:'medium',status:'pending'},
+  {id:'TC025',title:'Terms and Conditions checkbox required',desc:'Cannot submit without check',category:'Registration',auth:'unauthenticated',priority:'medium',status:'pending'},
+  {id:'TC026',title:'Username uniqueness validation',desc:'Duplicate username blocked',category:'Registration',auth:'unauthenticated',priority:'medium',status:'pending'},
+  {id:'TC027',title:'Special characters in name fields',desc:'Handled without error',category:'Registration',auth:'unauthenticated',priority:'low',status:'pending'},
+  {id:'TC028',title:'Max length validation on all fields',desc:'Truncation or error returned',category:'Registration',auth:'unauthenticated',priority:'low',status:'pending'},
+  // USER PROFILE (TC029-TC040)
+  {id:'TC029',title:'View profile page loads correctly',desc:'All user data displayed',category:'User Profile',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC030',title:'Edit profile update display name',desc:'Name saved and reflected',category:'User Profile',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC031',title:'Edit profile update email',desc:'Email change with re-verification',category:'User Profile',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC032',title:'Upload profile picture',desc:'Image saved and displayed',category:'User Profile',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC033',title:'Upload oversized profile picture',desc:'File size error shown',category:'User Profile',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC034',title:'Upload unsupported image format',desc:'Format error displayed',category:'User Profile',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC035',title:'Change password from profile',desc:'New password works on next login',category:'User Profile',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC036',title:'Change password with wrong current password',desc:'Verification failure error',category:'User Profile',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC037',title:'Delete account confirmation flow',desc:'Two-step deletion required',category:'User Profile',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC038',title:'Profile data persists after logout/login',desc:'Data not lost between sessions',category:'User Profile',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC039',title:'Privacy settings save correctly',desc:'Preferences persisted',category:'User Profile',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC040',title:'Profile page responsive on mobile',desc:'No layout breaks on small screen',category:'User Profile',auth:'authenticated',priority:'medium',status:'pending'},
+  // SEARCH (TC041-TC053)
+  {id:'TC041',title:'Basic keyword search returns results',desc:'Relevant results shown',category:'Search',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC042',title:'Search with no results shows message',desc:'"No results found" message',category:'Search',auth:'both',priority:'high',status:'pending'},
+  {id:'TC043',title:'Search with special characters',desc:'Sanitized without crash',category:'Search',auth:'both',priority:'high',status:'pending'},
+  {id:'TC044',title:'Search with SQL injection attempt',desc:'Blocked and sanitized',category:'Search',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC045',title:'Search autocomplete suggestions',desc:'Suggestions appear on typing',category:'Search',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC046',title:'Filter by category works correctly',desc:'Only category items shown',category:'Search',auth:'both',priority:'high',status:'pending'},
+  {id:'TC047',title:'Filter by date range',desc:'Results within date range only',category:'Search',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC048',title:'Multiple filters combined',desc:'AND logic applied correctly',category:'Search',auth:'both',priority:'high',status:'pending'},
+  {id:'TC049',title:'Clear filters resets to all results',desc:'Full list returned',category:'Search',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC050',title:'Sort by relevance',desc:'Most relevant first',category:'Search',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC051',title:'Sort by date ascending/descending',desc:'Correct ordering applied',category:'Search',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC052',title:'Pagination on search results',desc:'Navigation between pages works',category:'Search',auth:'both',priority:'high',status:'pending'},
+  {id:'TC053',title:'Search results persist on back navigation',desc:'State maintained',category:'Search',auth:'authenticated',priority:'low',status:'pending'},
+  // FORMS (TC054-TC066)
+  {id:'TC054',title:'Required field validation on submit',desc:'All missing fields highlighted',category:'Forms',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC055',title:'Email format validation',desc:'Invalid format rejected',category:'Forms',auth:'both',priority:'high',status:'pending'},
+  {id:'TC056',title:'Numeric field accepts only numbers',desc:'Letters blocked',category:'Forms',auth:'both',priority:'high',status:'pending'},
+  {id:'TC057',title:'Date picker selects valid dates',desc:'Correct date captured',category:'Forms',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC058',title:'Date picker blocks past dates where required',desc:'Past dates disabled',category:'Forms',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC059',title:'Dropdown loads all options',desc:'No options missing',category:'Forms',auth:'both',priority:'high',status:'pending'},
+  {id:'TC060',title:'Multi-select retains selections',desc:'All selected values saved',category:'Forms',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC061',title:'Form auto-save draft functionality',desc:'Draft saved without submit',category:'Forms',auth:'authenticated',priority:'low',status:'pending'},
+  {id:'TC062',title:'Form reset clears all fields',desc:'All inputs cleared',category:'Forms',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC063',title:'Max character count enforced in textarea',desc:'Overflow blocked',category:'Forms',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC064',title:'File upload valid file type accepted',desc:'File uploaded successfully',category:'Forms',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC065',title:'File upload invalid file type rejected',desc:'Error message shown',category:'Forms',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC066',title:'Form submission duplicate prevention',desc:'Double submit blocked',category:'Forms',auth:'both',priority:'high',status:'pending'},
+  // API (TC067-TC078)
+  {id:'TC067',title:'API returns 200 for valid GET request',desc:'Response code and body correct',category:'API',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC068',title:'API returns 401 for unauthenticated request',desc:'Auth required',category:'API',auth:'unauthenticated',priority:'critical',status:'pending'},
+  {id:'TC069',title:'API returns 403 for unauthorized role',desc:'Forbidden response returned',category:'API',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC070',title:'API returns 404 for missing resource',desc:'Not found response',category:'API',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC071',title:'API returns 400 for invalid payload',desc:'Bad request with error details',category:'API',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC072',title:'API rate limiting enforced',desc:'429 after threshold reached',category:'API',auth:'both',priority:'high',status:'pending'},
+  {id:'TC073',title:'POST endpoint creates resource correctly',desc:'Resource in DB after call',category:'API',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC074',title:'PUT endpoint updates resource correctly',desc:'Changes persisted',category:'API',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC075',title:'DELETE endpoint removes resource',desc:'Resource gone after call',category:'API',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC076',title:'API response time under 2 seconds',desc:'Performance benchmark',category:'API',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC077',title:'Third-party payment gateway integration',desc:'Payment processed successfully',category:'API',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC078',title:'Email service integration sends emails',desc:'Email delivered',category:'API',auth:'authenticated',priority:'high',status:'pending'},
+  // SECURITY (TC079-TC092)
+  {id:'TC079',title:'XSS script injection in input fields',desc:'Output sanitized/escaped',category:'Security',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC080',title:'SQL injection in search/login',desc:'Parameterized queries protect',category:'Security',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC081',title:'CSRF token validation on forms',desc:'Invalid token rejected',category:'Security',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC082',title:'Sensitive data not in URL params',desc:'Tokens/passwords hidden',category:'Security',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC083',title:'HTTPS enforced across all pages',desc:'HTTP redirects to HTTPS',category:'Security',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC084',title:'Password stored as hash not plain text',desc:'DB inspection confirms hash',category:'Security',auth:'unauthenticated',priority:'critical',status:'pending'},
+  {id:'TC085',title:'JWT token expiry enforced',desc:'Expired token rejected',category:'Security',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC086',title:'JWT token tampering detected',desc:'Signature mismatch rejected',category:'Security',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC087',title:'Directory traversal prevention',desc:'../etc/passwd blocked',category:'Security',auth:'both',priority:'high',status:'pending'},
+  {id:'TC088',title:'File upload malicious file blocked',desc:'Executable files rejected',category:'Security',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC089',title:'Admin routes inaccessible to regular users',desc:'403 returned',category:'Security',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC090',title:'Open redirect prevention',desc:'External redirect blocked',category:'Security',auth:'both',priority:'high',status:'pending'},
+  {id:'TC091',title:'Security headers present (CSP, X-Frame, etc.)',desc:'Headers in response',category:'Security',auth:'both',priority:'high',status:'pending'},
+  {id:'TC092',title:'Clickjacking protection via X-Frame-Options',desc:'Cannot iframe the app',category:'Security',auth:'both',priority:'medium',status:'pending'},
+  // UI/UX (TC093-TC105)
+  {id:'TC093',title:'Page loads within 3 seconds',desc:'Performance threshold met',category:'UI/UX',auth:'both',priority:'high',status:'pending'},
+  {id:'TC094',title:'Navigation menu renders all links',desc:'All links present and correct',category:'UI/UX',auth:'both',priority:'high',status:'pending'},
+  {id:'TC095',title:'Broken links return 404 page',desc:'Custom 404 shown',category:'UI/UX',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC096',title:'Responsive layout on mobile (375px)',desc:'No horizontal scroll',category:'UI/UX',auth:'both',priority:'high',status:'pending'},
+  {id:'TC097',title:'Responsive layout on tablet (768px)',desc:'Layout adapts correctly',category:'UI/UX',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC098',title:'Keyboard navigation works (Tab/Enter)',desc:'All interactive elements reachable',category:'UI/UX',auth:'both',priority:'high',status:'pending'},
+  {id:'TC099',title:'Screen reader accessibility (ARIA labels)',desc:'Labels present on key elements',category:'UI/UX',auth:'both',priority:'high',status:'pending'},
+  {id:'TC100',title:'Color contrast meets WCAG AA',desc:'Ratio ≥ 4.5:1 for text',category:'UI/UX',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC101',title:'Error messages are descriptive and helpful',desc:'User knows what to fix',category:'UI/UX',auth:'both',priority:'high',status:'pending'},
+  {id:'TC102',title:'Loading spinners shown for async ops',desc:'UX feedback present',category:'UI/UX',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC103',title:'Toast/notification dismisses correctly',desc:'Auto-dismiss or manual close',category:'UI/UX',auth:'both',priority:'low',status:'pending'},
+  {id:'TC104',title:'Modal opens and closes properly',desc:'Backdrop click closes modal',category:'UI/UX',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC105',title:'Form field focus styles visible',desc:'Keyboard users can track focus',category:'UI/UX',auth:'both',priority:'medium',status:'pending'},
+  // DATABASE (TC106-TC116)
+  {id:'TC106',title:'Data persistence after page refresh',desc:'DB save confirmed',category:'Database',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC107',title:'Concurrent data writes do not corrupt data',desc:'Race condition handled',category:'Database',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC108',title:'Cascading delete removes related records',desc:'Orphan records prevented',category:'Database',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC109',title:'DB constraints prevent duplicate primary keys',desc:'Error on duplicate insert',category:'Database',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC110',title:'Data export (CSV/PDF) correct and complete',desc:'All records exported',category:'Database',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC111',title:'Data import handles invalid file gracefully',desc:'Rows with errors reported',category:'Database',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC112',title:'Soft delete hides but retains records',desc:'Deleted items not shown',category:'Database',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC113',title:'Database backup and restore verified',desc:'Data recovered correctly',category:'Database',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC114',title:'Large dataset pagination performance',desc:'Query under 2s for 100k rows',category:'Database',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC115',title:'Null values handled without crash',desc:'Null inputs return safe result',category:'Database',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC116',title:'Audit log records all critical changes',desc:'Logs present in audit table',category:'Database',auth:'authenticated',priority:'high',status:'pending'},
+  // NOTIFICATIONS (TC117-TC125)
+  {id:'TC117',title:'Welcome email sent on registration',desc:'Email in inbox',category:'Notifications',auth:'unauthenticated',priority:'high',status:'pending'},
+  {id:'TC118',title:'Email content renders HTML correctly',desc:'No raw HTML visible',category:'Notifications',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC119',title:'Email links are valid and working',desc:'All CTA links functional',category:'Notifications',auth:'both',priority:'high',status:'pending'},
+  {id:'TC120',title:'In-app notification bell shows count',desc:'Badge count accurate',category:'Notifications',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC121',title:'Mark all notifications as read',desc:'Count resets to zero',category:'Notifications',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC122',title:'Unsubscribe from email notifications',desc:'No more emails sent',category:'Notifications',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC123',title:'Notification preferences saved',desc:'Settings persisted',category:'Notifications',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC124',title:'Real-time notification delivery',desc:'Notification appears without refresh',category:'Notifications',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC125',title:'Email not sent on duplicate events',desc:'Deduplication logic active',category:'Notifications',auth:'authenticated',priority:'low',status:'pending'},
+  // PAYMENTS (TC126-TC135)
+  {id:'TC126',title:'Successful payment with valid card',desc:'Order confirmed, receipt sent',category:'Payments',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC127',title:'Payment declined with invalid card',desc:'Decline message shown',category:'Payments',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC128',title:'Payment with expired card',desc:'Expiry error message',category:'Payments',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC129',title:'Payment with insufficient funds',desc:'Decline reason shown',category:'Payments',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC130',title:'Refund processed correctly',desc:'Amount returned to customer',category:'Payments',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC131',title:'Partial refund amount is accurate',desc:'Correct amount refunded',category:'Payments',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC132',title:'Duplicate payment prevention',desc:'Same transaction blocked',category:'Payments',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC133',title:'Currency conversion accuracy',desc:'Exchange rate applied correctly',category:'Payments',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC134',title:'Payment receipt emailed to customer',desc:'Receipt in inbox',category:'Payments',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC135',title:'PCI-DSS card data not stored',desc:'Raw card data absent from DB',category:'Payments',auth:'authenticated',priority:'critical',status:'pending'},
+  // PERFORMANCE (TC136-TC143)
+  {id:'TC136',title:'Homepage load time < 3s on 4G',desc:'LCP benchmark met',category:'Performance',auth:'both',priority:'high',status:'pending'},
+  {id:'TC137',title:'100 concurrent users no server error',desc:'Load test passed',category:'Performance',auth:'both',priority:'high',status:'pending'},
+  {id:'TC138',title:'1000 concurrent users graceful degradation',desc:'Queuing or error page shown',category:'Performance',auth:'both',priority:'high',status:'pending'},
+  {id:'TC139',title:'API response under 500ms (p95)',desc:'Latency SLA met',category:'Performance',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC140',title:'Memory leak not present after 1hr usage',desc:'Heap stable over time',category:'Performance',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC141',title:'Static assets cached correctly',desc:'Cache-Control headers set',category:'Performance',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC142',title:'Image optimization WebP served when supported',desc:'Smaller payload delivered',category:'Performance',auth:'both',priority:'low',status:'pending'},
+  {id:'TC143',title:'DB query execution plan optimized',desc:'No full table scans on key queries',category:'Performance',auth:'authenticated',priority:'medium',status:'pending'},
+  // CROSS-BROWSER (TC144-TC150)
+  {id:'TC144',title:'Chrome: full feature parity',desc:'All features work in Chrome',category:'Cross-Browser',auth:'both',priority:'high',status:'pending'},
+  {id:'TC145',title:'Firefox full feature parity',desc:'All features work in Firefox',category:'Cross-Browser',auth:'both',priority:'high',status:'pending'},
+  {id:'TC146',title:'Safari full feature parity',desc:'All features work in Safari',category:'Cross-Browser',auth:'both',priority:'high',status:'pending'},
+  {id:'TC147',title:'Edge full feature parity',desc:'All features work in Edge',category:'Cross-Browser',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC148',title:'Mobile Chrome (Android) renders correctly',desc:'No layout issues on Android',category:'Cross-Browser',auth:'both',priority:'high',status:'pending'},
+  {id:'TC149',title:'Mobile Safari (iOS) renders correctly',desc:'No layout issues on iOS',category:'Cross-Browser',auth:'both',priority:'high',status:'pending'},
+  {id:'TC150',title:'Print stylesheet renders correctly',desc:'Print preview looks clean',category:'Cross-Browser',auth:'both',priority:'low',status:'pending'},
+  // ACCESS CONTROL (TC151-TC175)
+  {id:'TC151',title:'Homepage accessible without login',desc:'Public landing page loads for guests',category:'Access Control',auth:'unauthenticated',priority:'critical',status:'pending'},
+  {id:'TC152',title:'Dashboard redirects to login if unauthenticated',desc:'/dashboard → /login redirect',category:'Access Control',auth:'unauthenticated',priority:'critical',status:'pending'},
+  {id:'TC153',title:'Settings page blocked for guests',desc:'401 or redirect to login',category:'Access Control',auth:'unauthenticated',priority:'critical',status:'pending'},
+  {id:'TC154',title:'Admin panel inaccessible to guests',desc:'403 or redirect shown',category:'Access Control',auth:'unauthenticated',priority:'critical',status:'pending'},
+  {id:'TC155',title:'Direct URL to protected resource denied',desc:'Cannot bypass login via URL',category:'Access Control',auth:'unauthenticated',priority:'critical',status:'pending'},
+  {id:'TC156',title:'API endpoints require auth token',desc:'No token → 401 JSON error',category:'Access Control',auth:'unauthenticated',priority:'critical',status:'pending'},
+  {id:'TC157',title:'Guest can view public product listings',desc:'Products visible without login',category:'Access Control',auth:'unauthenticated',priority:'high',status:'pending'},
+  {id:'TC158',title:'Guest cannot add items to cart (login required)',desc:'Redirect or prompt to login',category:'Access Control',auth:'unauthenticated',priority:'high',status:'pending'},
+  {id:'TC159',title:'Guest sees login/signup CTA not logout button',desc:'UI reflects auth state correctly',category:'Access Control',auth:'unauthenticated',priority:'medium',status:'pending'},
+  {id:'TC160',title:'Social login (Google/Facebook) for new user',desc:'Account created via OAuth',category:'Access Control',auth:'unauthenticated',priority:'high',status:'pending'},
+  {id:'TC161',title:'Social login with existing linked account',desc:'Logs in to existing account',category:'Access Control',auth:'unauthenticated',priority:'high',status:'pending'},
+  {id:'TC162',title:'Social login denied if OAuth fails',desc:'Error handled gracefully',category:'Access Control',auth:'unauthenticated',priority:'medium',status:'pending'},
+  {id:'TC163',title:'Guest checkout flow (if supported)',desc:'Order placed without account',category:'Access Control',auth:'unauthenticated',priority:'high',status:'pending'},
+  {id:'TC164',title:'Public API endpoints return data without auth',desc:'No auth needed for public endpoints',category:'Access Control',auth:'unauthenticated',priority:'medium',status:'pending'},
+  {id:'TC165',title:'Login page redirects if already logged in',desc:'Redirect to dashboard',category:'Access Control',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC166',title:'Register page redirects if already logged in',desc:'Redirect to dashboard',category:'Access Control',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC167',title:'Unauthenticated user session cookie not set',desc:'No session cookie before login',category:'Access Control',auth:'unauthenticated',priority:'high',status:'pending'},
+  {id:'TC168',title:'CORS headers correct on public endpoints',desc:'Correct CORS for public API',category:'Access Control',auth:'unauthenticated',priority:'medium',status:'pending'},
+  {id:'TC169',title:'Rate limiting on login endpoint (unauthenticated)',desc:'Too many attempts → 429',category:'Access Control',auth:'unauthenticated',priority:'critical',status:'pending'},
+  {id:'TC170',title:'Unauthenticated user cannot access other users data',desc:'IDOR prevention for guests',category:'Access Control',auth:'unauthenticated',priority:'critical',status:'pending'},
+  {id:'TC171',title:'Deep link after login redirects to intended page',desc:'Return URL preserved',category:'Access Control',auth:'both',priority:'high',status:'pending'},
+  {id:'TC172',title:'Guest sees correct meta tags for SEO',desc:'Title, description, og tags correct',category:'Access Control',auth:'unauthenticated',priority:'low',status:'pending'},
+  {id:'TC173',title:'Password reset page accessible unauthenticated',desc:'Page loads without login',category:'Access Control',auth:'unauthenticated',priority:'high',status:'pending'},
+  {id:'TC174',title:'Robots.txt blocks sensitive paths',desc:'Admin/API paths disallowed',category:'Access Control',auth:'unauthenticated',priority:'medium',status:'pending'},
+  {id:'TC175',title:'Sitemap only includes public URLs',desc:'No private routes in sitemap',category:'Access Control',auth:'unauthenticated',priority:'low',status:'pending'},
+  // AUTHENTICATED FLOW (TC176-TC210)
+  {id:'TC176',title:'Authenticated user sees personalised dashboard',desc:'Name, stats, recent activity shown',category:'Authenticated Flow',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC177',title:'User can create a new resource (CRUD)',desc:'Create form submits and saves',category:'Authenticated Flow',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC178',title:'User can edit own resource',desc:'Edit form pre-fills and saves',category:'Authenticated Flow',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC179',title:'User cannot edit another users resource',desc:'403 on foreign record edit',category:'Authenticated Flow',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC180',title:'User can delete own resource',desc:'Confirmation then deleted',category:'Authenticated Flow',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC181',title:'User cannot delete another users resource',desc:'403 on foreign record delete',category:'Authenticated Flow',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC182',title:'User can view own order/history list',desc:'All own records shown',category:'Authenticated Flow',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC183',title:'User cannot view another users orders',desc:'Only own data returned',category:'Authenticated Flow',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC184',title:'Role-based menu items visible to correct roles',desc:'Admin menu hidden from users',category:'Authenticated Flow',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC185',title:'User token refreshed before expiry',desc:'Silent refresh keeps session alive',category:'Authenticated Flow',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC186',title:'Concurrent sessions handled correctly',desc:'Multiple device login behaviour',category:'Authenticated Flow',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC187',title:'Force logout on password change',desc:'Old sessions invalidated',category:'Authenticated Flow',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC188',title:'Authenticated user can upload documents',desc:'Upload succeeds and associated to user',category:'Authenticated Flow',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC189',title:'Authenticated user can download own documents',desc:'Download link works',category:'Authenticated Flow',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC190',title:'User cannot download another users documents',desc:'403 or file not found',category:'Authenticated Flow',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC191',title:'Saved/favourites list persists across sessions',desc:'Favourites loaded on next login',category:'Authenticated Flow',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC192',title:'User activity feed shows correct events',desc:'Own actions listed in order',category:'Authenticated Flow',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC193',title:'Subscription plan displayed on dashboard',desc:'Plan name and expiry shown',category:'Authenticated Flow',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC194',title:'Upgrade plan flow completes correctly',desc:'Plan upgraded and reflected',category:'Authenticated Flow',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC195',title:'Downgrade plan removes premium features',desc:'Feature access revoked',category:'Authenticated Flow',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC196',title:'Two-factor authentication setup',desc:'TOTP app linked successfully',category:'Authenticated Flow',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC197',title:'Two-factor authentication login challenge',desc:'OTP required after password',category:'Authenticated Flow',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC198',title:'2FA backup codes generated and usable',desc:'Backup code logs user in',category:'Authenticated Flow',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC199',title:'2FA disable requires password confirmation',desc:'Cannot disable 2FA without re-auth',category:'Authenticated Flow',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC200',title:'API key generation for authenticated user',desc:'Key created and shown once',category:'Authenticated Flow',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC201',title:'API key revocation works immediately',desc:'Old key returns 401 instantly',category:'Authenticated Flow',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC202',title:'Authenticated webhook subscription',desc:'Webhook registered and fires',category:'Authenticated Flow',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC203',title:'User can invite team members',desc:'Invite email sent and accepted',category:'Authenticated Flow',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC204',title:'Team member has correct role permissions',desc:'Invited role cannot exceed inviter',category:'Authenticated Flow',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC205',title:'User can revoke team member access',desc:'Member loses access immediately',category:'Authenticated Flow',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC206',title:'Authenticated search returns user-scoped results',desc:'Private records only for owner',category:'Authenticated Flow',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC207',title:'User session survives app deployment (if expected)',desc:'No forced logout on deploy',category:'Authenticated Flow',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC208',title:'Email change requires re-login',desc:'Session invalidated on email change',category:'Authenticated Flow',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC209',title:'Deactivated user blocked on next login attempt',desc:'Deactivated → login denied',category:'Authenticated Flow',auth:'unauthenticated',priority:'critical',status:'pending'},
+  {id:'TC210',title:'Banned user sees clear reason on login',desc:'Ban reason message shown',category:'Authenticated Flow',auth:'unauthenticated',priority:'high',status:'pending'},
+  // RBAC (TC211-TC230)
+  {id:'TC211',title:'Admin can access all user accounts',desc:'User list fully visible',category:'RBAC',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC212',title:'Admin can deactivate user accounts',desc:'User status toggled in DB',category:'RBAC',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC213',title:'Admin can change user roles',desc:'Role updated and applied',category:'RBAC',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC214',title:'Regular user cannot access admin routes',desc:'403 on /admin paths',category:'RBAC',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC215',title:'Manager role can view team reports',desc:'Reports visible to manager',category:'RBAC',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC216',title:'Manager cannot delete resources outside team',desc:'Scoped access enforced',category:'RBAC',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC217',title:'Read-only role cannot POST/PUT/DELETE',desc:'Write methods return 403',category:'RBAC',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC218',title:'Super admin can impersonate users',desc:'Impersonation logs created',category:'RBAC',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC219',title:'Impersonation session clearly indicated in UI',desc:'Banner shown during impersonation',category:'RBAC',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC220',title:'Role changes take effect without re-login',desc:'New permissions applied immediately',category:'RBAC',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC221',title:'Audit log captures role changes',desc:'Who changed whose role is logged',category:'RBAC',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC222',title:'Guest role has no write permissions',desc:'All mutation endpoints → 401',category:'RBAC',auth:'unauthenticated',priority:'critical',status:'pending'},
+  {id:'TC223',title:'Resource ownership checked on every request',desc:'Server validates owner not just token',category:'RBAC',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC224',title:'Permission denied error not verbose',desc:'No internal info leaked in 403',category:'RBAC',auth:'both',priority:'high',status:'pending'},
+  {id:'TC225',title:'Elevated permissions require MFA confirmation',desc:'Re-auth before destructive admin ops',category:'RBAC',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC226',title:'Role matrix enforced across UI and API',desc:'UI hides = API blocks',category:'RBAC',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC227',title:'Temporary elevated access expires correctly',desc:'Time-boxed role reverts',category:'RBAC',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC228',title:'Bulk action restricted to authorised roles',desc:'Non-admin bulk delete → 403',category:'RBAC',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC229',title:'Feature flags respect role boundaries',desc:'Beta features hidden for basic role',category:'RBAC',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC230',title:'Cross-tenant data isolation enforced',desc:'User A cannot see tenant B data',category:'RBAC',auth:'authenticated',priority:'critical',status:'pending'},
+  // SESSION MANAGEMENT (TC231-TC250)
+  {id:'TC231',title:'New session created on successful login',desc:'Session ID set in cookie/header',category:'Session',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC232',title:'Session destroyed on logout',desc:'Cookie cleared, server session deleted',category:'Session',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC233',title:'Session ID regenerated after privilege escalation',desc:'New session ID on role change',category:'Session',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC234',title:'Session fixation attack prevented',desc:'Pre-login session ID not reused',category:'Session',auth:'unauthenticated',priority:'critical',status:'pending'},
+  {id:'TC235',title:'HttpOnly flag set on session cookie',desc:'Cookie not accessible via JS',category:'Session',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC236',title:'Secure flag set on session cookie (HTTPS)',desc:'Cookie not sent over HTTP',category:'Session',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC237',title:'SameSite cookie attribute set correctly',desc:'CSRF risk mitigated by SameSite',category:'Session',auth:'both',priority:'high',status:'pending'},
+  {id:'TC238',title:'Session expires after configured idle timeout',desc:'Inactive session cleared server-side',category:'Session',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC239',title:'Absolute session max lifetime enforced',desc:'Even active session expires at max TTL',category:'Session',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC240',title:'Concurrent session limit enforced',desc:'3rd device login invalidates oldest',category:'Session',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC241',title:'Active sessions list visible in account settings',desc:'User sees all active devices',category:'Session',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC242',title:'Revoke specific session from account settings',desc:'Chosen session invalidated',category:'Session',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC243',title:'"Sign out all devices" clears all sessions',desc:'All session tokens invalidated',category:'Session',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC244',title:'Session token not exposed in server logs',desc:'Tokens masked in logs',category:'Session',auth:'both',priority:'high',status:'pending'},
+  {id:'TC245',title:'Expired session returns 401 not 500',desc:'Graceful expiry error response',category:'Session',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC246',title:'Session valid after password change (policy check)',desc:'Check policy: invalidate or keep',category:'Session',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC247',title:'Remember Me extends session TTL correctly',desc:'Longer expiry on cookie',category:'Session',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC248',title:'Session not shared across subdomains unintentionally',desc:'Domain cookie scope correct',category:'Session',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC249',title:'CSRF token tied to session and validated',desc:'Token mismatch → request rejected',category:'Session',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC250',title:'Session invalidated after account deletion',desc:'Deleted user cannot use old token',category:'Session',auth:'authenticated',priority:'critical',status:'pending'},
+
+  // ===== GUI TESTING (TC251-TC400) =====
+  // Layout & Visual
+  {id:'TC251',title:'Page layout matches approved design mockup',desc:'Pixel-level comparison with Figma spec',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC252',title:'All fonts render correctly',desc:'Correct typeface, weight and size on all elements',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC253',title:'Icons are crisp at all screen densities',desc:'SVG/retina icons not pixelated on HiDPI',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC254',title:'Correct spacing between UI elements',desc:'Margins and padding match design system',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC255',title:'Brand colors applied consistently',desc:'Primary, secondary, accent colors correct',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC256',title:'Horizontal scrollbar absent on desktop',desc:'No overflow at 1280px viewport',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC257',title:'Footer sticks to bottom on short pages',desc:'No gap between footer and viewport bottom',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC258',title:'Sticky header remains visible on scroll',desc:'Header stays in viewport while scrolling',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC259',title:'Breadcrumb navigation displays correct path',desc:'All ancestors shown accurately',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC260',title:'Active navigation item highlighted',desc:'Current page item visually distinct',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  // Buttons & Controls
+  {id:'TC261',title:'Primary button has correct visual style',desc:'Color, shape, label match design spec',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC262',title:'Button hover state renders correctly',desc:'Background or border changes on hover',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC263',title:'Button active/pressed state visible',desc:'Visual feedback on click',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC264',title:'Disabled button is visually distinguished',desc:'Greyed out and cursor not-allowed',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC265',title:'Button label text is not truncated',desc:'Full label visible at all widths',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC266',title:'Icon buttons have tooltip on hover',desc:'Tooltip text explains action',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC267',title:'Toggle switch reflects on/off state clearly',desc:'Visual state matches boolean value',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC268',title:'Checkbox checked/unchecked states visible',desc:'Clear visual difference between states',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC269',title:'Radio button group selects only one option',desc:'Previous selection deselects on new pick',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC270',title:'Slider thumb position matches value',desc:'Visual position corresponds to numeric value',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  // Input Fields
+  {id:'TC271',title:'Text input placeholder text visible',desc:'Placeholder shown when field is empty',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC272',title:'Input focus ring visible on click',desc:'Outline or glow appears on focus',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC273',title:'Input error state shows red border/message',desc:'Error styling applied on invalid input',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC274',title:'Input success state shown after validation',desc:'Green checkmark or border on valid input',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC275',title:'Password show/hide toggle icon present',desc:'Eye icon toggles password visibility',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC276',title:'Character counter updates in real time',desc:'Counter decrements as user types',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC277',title:'Select dropdown arrow icon present',desc:'Chevron icon inside select element',category:'GUI Testing',auth:'both',priority:'low',status:'pending'},
+  {id:'TC278',title:'Date picker calendar opens on field click',desc:'Calendar widget appears',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC279',title:'Textarea resizes with content or has scrollbar',desc:'Overflow handled without clipping',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC280',title:'Search field clear button appears when populated',desc:'X button clears input on click',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  // Tables & Lists
+  {id:'TC281',title:'Table column headers are bold and distinct',desc:'Header row visually separated from data',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC282',title:'Table rows have alternating row colors',desc:'Zebra striping improves readability',category:'GUI Testing',auth:'both',priority:'low',status:'pending'},
+  {id:'TC283',title:'Table row highlight on hover',desc:'Row background changes on mouse over',category:'GUI Testing',auth:'both',priority:'low',status:'pending'},
+  {id:'TC284',title:'Empty table shows empty state message',desc:'"No data available" message with illustration',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC285',title:'Sort indicator arrow shown on sorted column',desc:'Up/down arrow reflects sort direction',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC286',title:'Paginator shows correct page count',desc:'Total pages calculated from dataset size',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC287',title:'Selected rows are highlighted',desc:'Checked rows have distinct background',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC288',title:'List items have consistent left alignment',desc:'No ragged left edge in lists',category:'GUI Testing',auth:'both',priority:'low',status:'pending'},
+  {id:'TC289',title:'Numbered list increments correctly',desc:'Numbers sequential and accurate',category:'GUI Testing',auth:'both',priority:'low',status:'pending'},
+  {id:'TC290',title:'Long text in table cells truncated with ellipsis',desc:'Overflow hidden with … indicator',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  // Modals & Dialogs
+  {id:'TC291',title:'Modal overlay darkens background correctly',desc:'Semi-transparent overlay behind modal',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC292',title:'Modal is horizontally and vertically centered',desc:'Modal positioned in viewport center',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC293',title:'Modal close button (X) is visible and clickable',desc:'X in top-right corner dismisses modal',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC294',title:'Modal title is bold and readable',desc:'Heading stands out from body text',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC295',title:'Confirmation dialog has primary and cancel CTAs',desc:'Two-button layout with clear hierarchy',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC296',title:'Tooltip does not overflow viewport edges',desc:'Tooltip repositions at boundaries',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC297',title:'Toast notification appears at correct position',desc:'Appears top-right or bottom-right as configured',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC298',title:'Alert banners stack correctly with multiple alerts',desc:'Multiple alerts visible without overlap',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC299',title:'Drawer/sidebar slides in from correct direction',desc:'Animation direction matches design spec',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC300',title:'Popover arrow points to triggering element',desc:'Caret direction matches anchor position',category:'GUI Testing',auth:'both',priority:'low',status:'pending'},
+  // Responsive & Adaptive
+  {id:'TC301',title:'Layout reflows correctly at 320px width',desc:'No overlapping elements on small phones',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC302',title:'Layout reflows correctly at 768px (tablet)',desc:'Two-column grid adapts to single column',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC303',title:'Navigation collapses to hamburger on mobile',desc:'Burger icon present below breakpoint',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC304',title:'Hamburger menu opens and closes correctly',desc:'Menu slides/appears and dismisses',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC305',title:'Touch targets are at least 44×44px',desc:'All tappable elements meet mobile size spec',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC306',title:'Images scale within container on resize',desc:'No image overflow at narrow widths',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC307',title:'Text does not overlap images at any breakpoint',desc:'Responsive text position always readable',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC308',title:'Tables become scrollable or stacked on mobile',desc:'Horizontal scroll or card view on small screen',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC309',title:'Font size does not scale below 12px on mobile',desc:'Minimum legible text size maintained',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC310',title:'Print layout hides navigation and sidebar',desc:'Print CSS removes nav elements',category:'GUI Testing',auth:'both',priority:'low',status:'pending'},
+  // Loading & Feedback States
+  {id:'TC311',title:'Skeleton loader shown during data fetch',desc:'Grey placeholder visible before content loads',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC312',title:'Progress bar advances during file upload',desc:'Visual progress indicator accurate',category:'GUI Testing',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC313',title:'Infinite scroll loading indicator shown',desc:'Spinner visible at bottom during load',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC314',title:'Error state illustration/icon present',desc:'Error page has visual indicator not just text',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC315',title:'Success animation plays after form submit',desc:'Checkmark or confirmation visual fires',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC316',title:'Spinner does not cover interactive elements',desc:'Loading overlay scoped to content area',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC317',title:'Button shows loading state during async action',desc:'Spinner inside button, label changes',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC318',title:'Refresh button animates on click',desc:'Rotation animation indicates refresh',category:'GUI Testing',auth:'both',priority:'low',status:'pending'},
+  {id:'TC319',title:'Empty state illustration rendered correctly',desc:'SVG/image loads without broken image icon',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC320',title:'404 page has correct branding and CTA',desc:'Custom 404 with home link',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  // Navigation & Transitions
+  {id:'TC321',title:'Page transition animation is smooth',desc:'No jank or flash during route change',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC322',title:'Back button preserves scroll position',desc:'User returns to same scroll position',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC323',title:'Tab order follows visual reading order',desc:'Tab sequence logical left-to-right, top-to-bottom',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC324',title:'Focus trap inside modal (keyboard)',desc:'Tab does not leave modal while open',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC325',title:'Anchor links scroll smoothly to target',desc:'Smooth scroll behavior on same-page links',category:'GUI Testing',auth:'both',priority:'low',status:'pending'},
+  {id:'TC326',title:'Dropdown menu closes on outside click',desc:'Clicking elsewhere dismisses dropdown',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC327',title:'Nested dropdown positions correctly',desc:'Sub-menu appears to the right, not offscreen',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC328',title:'Side navigation highlights current section',desc:'Active link in sidebar highlighted',category:'GUI Testing',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC329',title:'Wizard steps show completion state',desc:'Completed steps marked with checkmark',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC330',title:'Stepper prevents jumping to incomplete steps',desc:'Future steps disabled until current complete',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  // Accessibility Visual
+  {id:'TC331',title:'Focus indicator visible on all interactive elements',desc:'Outline visible when focused via keyboard',category:'GUI Testing',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC332',title:'Color is not the only way information is conveyed',desc:'Icons or text accompany color coding',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC333',title:'Text can be zoomed to 200% without breaking layout',desc:'Browser zoom does not cause horizontal scroll',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC334',title:'Images have visible alt text when broken',desc:'Alt attribute renders as fallback text',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC335',title:'Link text is descriptive, not just "click here"',desc:'Link purpose clear from text alone',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC336',title:'Form labels are visually associated with inputs',desc:'Label and field aligned/adjacent',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC337',title:'Decorative images hidden from visual view when broken',desc:'Empty alt prevents broken icon showing',category:'GUI Testing',auth:'both',priority:'low',status:'pending'},
+  {id:'TC338',title:'High contrast mode does not break layout',desc:'Windows/macOS high contrast tested',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC339',title:'Motion-sensitive animations can be disabled',desc:'prefers-reduced-motion respected',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC340',title:'Dark mode renders all elements correctly',desc:'No invisible text or broken icons in dark mode',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  // Charts & Data Visualization
+  {id:'TC341',title:'Chart renders without JavaScript errors',desc:'No console errors on chart mount',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC342',title:'Chart legend labels match data series',desc:'Legend items correspond to correct datasets',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC343',title:'Chart tooltips appear on data point hover',desc:'Value shown on hover',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC344',title:'Chart axes labels are readable and not truncated',desc:'Axis text not clipped at boundaries',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC345',title:'Chart updates when underlying data changes',desc:'Re-render on data mutation',category:'GUI Testing',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC346',title:'Chart is responsive and resizes with container',desc:'Chart redraws on window resize',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC347',title:'Zero state chart shows helpful message',desc:'"No data to display" instead of empty chart',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC348',title:'Map markers do not overlap at default zoom',desc:'Markers clustered or spaced at initial view',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC349',title:'Progress donut/ring shows correct percentage',desc:'Arc length matches data value',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC350',title:'Sparkline trend direction visible at a glance',desc:'Up/down trend readable without axis labels',category:'GUI Testing',auth:'both',priority:'low',status:'pending'},
+  // Drag, Drop & Gestures
+  {id:'TC351',title:'Drag-and-drop reorders list items correctly',desc:'Dragged item inserts at drop target',category:'GUI Testing',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC352',title:'Drag ghost image follows cursor',desc:'Transparent copy of element tracks pointer',category:'GUI Testing',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC353',title:'Drop target highlighted on drag-over',desc:'Drop zone shows accept state visually',category:'GUI Testing',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC354',title:'Swipe gesture triggers correct action on mobile',desc:'Swipe left/right works on touch devices',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC355',title:'Pinch-to-zoom works on map/image viewer',desc:'Zoom level changes on pinch gesture',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC356',title:'Long press triggers context menu on mobile',desc:'Secondary actions accessible via long press',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC357',title:'Pull-to-refresh triggers data reload',desc:'Drag down gesture refreshes list',category:'GUI Testing',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC358',title:'Scroll velocity respected (momentum scrolling)',desc:'Inertia scroll works on iOS Safari',category:'GUI Testing',auth:'both',priority:'low',status:'pending'},
+  {id:'TC359',title:'Resizable panels respect min/max constraints',desc:'Panel does not collapse below minimum',category:'GUI Testing',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC360',title:'Keyboard shortcut triggers correct action',desc:'Ctrl+K, Ctrl+S etc. work as documented',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  // Rich Text & Content
+  {id:'TC361',title:'Rich text editor toolbar visible and functional',desc:'Bold, italic, lists, link buttons present',category:'GUI Testing',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC362',title:'Formatted content renders correctly in preview',desc:'Bold/italic/headings appear in rendered output',category:'GUI Testing',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC363',title:'Code blocks have monospace font and syntax highlight',desc:'Code renders in monospaced, colored font',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC364',title:'Inline image in rich text does not overflow',desc:'Embedded image constrained to content width',category:'GUI Testing',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC365',title:'Hyperlinks open in correct target (same/new tab)',desc:'target="_blank" set as configured',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC366',title:'Blockquote styled distinctly from body text',desc:'Left border and indentation visible',category:'GUI Testing',auth:'both',priority:'low',status:'pending'},
+  {id:'TC367',title:'Copy-to-clipboard button works and shows feedback',desc:'Content copied, success toast shown',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC368',title:'Collapsible accordion opens one section at a time',desc:'Other sections close when one opens',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC369',title:'Tab panels switch content without page reload',desc:'Content changes immediately on tab click',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC370',title:'Carousel/slider navigation arrows work correctly',desc:'Previous and next arrows cycle slides',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  // Miscellaneous GUI
+  {id:'TC371',title:'Avatar image falls back to initials on error',desc:'Broken image replaced with letter avatar',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC372',title:'Badge count truncated at 99+',desc:'Numbers above 99 show 99+ not full digits',category:'GUI Testing',auth:'authenticated',priority:'low',status:'pending'},
+  {id:'TC373',title:'Status dot color matches status label',desc:'Green=online, red=offline, yellow=away',category:'GUI Testing',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC374',title:'Skeleton loader matches final content layout',desc:'Placeholder shape mirrors real content',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC375',title:'Confirmation modal shows item name before delete',desc:'User can verify what is being deleted',category:'GUI Testing',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC376',title:'Search highlights matched keywords in results',desc:'Matched term bolded/highlighted in result',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC377',title:'File upload drag zone highlighted on file hover',desc:'Drop zone border changes on drag-enter',category:'GUI Testing',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC378',title:'Multi-step form shows progress clearly',desc:'Step indicator shows current/total steps',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC379',title:'Currency values formatted with correct symbol',desc:'$, £, € symbols prepend values correctly',category:'GUI Testing',auth:'both',priority:'high',status:'pending'},
+  {id:'TC380',title:'Date values use locale-appropriate format',desc:'DD/MM/YYYY vs MM/DD/YYYY per locale',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC381',title:'RTL layout renders correctly for Arabic/Hebrew',desc:'Layout mirrors for right-to-left languages',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC382',title:'Long words break correctly and do not overflow',desc:'word-break or overflow-wrap applied',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC383',title:'User-generated content escapes HTML tags visually',desc:'<b>bold</b> shown as text not rendered',category:'GUI Testing',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC384',title:'Notification dot disappears after read',desc:'Unread indicator clears on view',category:'GUI Testing',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC385',title:'Floating action button does not obscure content',desc:'FAB positioned to avoid key content areas',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC386',title:'Sidebar collapses to icons-only mode',desc:'Collapsed sidebar shows icons without labels',category:'GUI Testing',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC387',title:'Timeline component events in chronological order',desc:'Oldest or newest first as configured',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC388',title:'Image gallery opens lightbox on click',desc:'Full-size image shown in overlay',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC389',title:'Color picker displays selected color in preview',desc:'Swatch updates in real time',category:'GUI Testing',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC390',title:'Autocomplete list does not exceed 10 items visible',desc:'Scrollable if more than 10 suggestions',category:'GUI Testing',auth:'both',priority:'low',status:'pending'},
+  {id:'TC391',title:'Data table column widths are proportional',desc:'No column disproportionately wide or narrow',category:'GUI Testing',auth:'both',priority:'low',status:'pending'},
+  {id:'TC392',title:'Error page retains site header and footer',desc:'Branded 404/500 page with navigation intact',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC393',title:'Onboarding tooltip sequence highlights correct elements',desc:'Overlay arrow points to the right UI element',category:'GUI Testing',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC394',title:'Dashboard widgets can be rearranged via drag',desc:'Widget positions saved after drag-drop',category:'GUI Testing',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC395',title:'Chip/tag component removes item on X click',desc:'Tag removed from list on close click',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC396',title:'Read-only fields visually differ from editable fields',desc:'Disabled styling or locked icon shown',category:'GUI Testing',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC397',title:'Banner message is dismissible and does not reappear',desc:'Closed banner stays closed per session',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC398',title:'Color theme toggle (light/dark) switches instantly',desc:'Theme applies without page reload',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC399',title:'Countdown timer updates every second visually',desc:'Number decrements in real time',category:'GUI Testing',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC400',title:'PDF/image preview renders inline, not downloaded',desc:'Preview component shows file in page',category:'GUI Testing',auth:'authenticated',priority:'medium',status:'pending'},
+
+  // ===== NON-FUNCTIONAL TESTING (TC401-TC550) =====
+  // Performance
+  {id:'TC401',title:'Time to First Byte (TTFB) under 200ms',desc:'Server response starts quickly',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC402',title:'First Contentful Paint (FCP) under 1.8s',desc:'Initial render meets Core Web Vitals',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC403',title:'Largest Contentful Paint (LCP) under 2.5s',desc:'Main hero content loads within SLA',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC404',title:'Cumulative Layout Shift (CLS) below 0.1',desc:'No unexpected layout jumps for users',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC405',title:'First Input Delay (FID) under 100ms',desc:'UI responsive to first user interaction',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC406',title:'Total page weight under 2MB on desktop',desc:'Asset budget not exceeded',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC407',title:'JavaScript bundle size under 500KB gzipped',desc:'JS payload within performance budget',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC408',title:'CSS file size under 100KB gzipped',desc:'CSS payload reasonable',category:'Non-Functional',auth:'both',priority:'low',status:'pending'},
+  {id:'TC409',title:'Lazy loading reduces initial page weight by 30%',desc:'Off-screen assets deferred',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC410',title:'CDN cache hit rate above 80% for static assets',desc:'Assets served from edge nodes',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  // Load & Stress
+  {id:'TC411',title:'System handles 500 concurrent users without errors',desc:'Zero 5xx errors under normal load',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC412',title:'System handles 2000 concurrent users with graceful degradation',desc:'Queue or 503 shown, no data corruption',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC413',title:'Peak load response time under 3 seconds',desc:'p99 latency within SLA at max load',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC414',title:'System recovers within 60 seconds after spike',desc:'Latency returns to baseline post-peak',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC415',title:'Soak test: 12-hour run shows no memory growth',desc:'Memory stable during sustained load',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC416',title:'Database connection pool not exhausted under load',desc:'Max pool size sufficient for peak traffic',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC417',title:'File upload throughput meets 100 MB/min benchmark',desc:'Large file uploads do not bottleneck server',category:'Non-Functional',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC418',title:'Bulk export of 100,000 records completes in < 30s',desc:'Export job within timeout window',category:'Non-Functional',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC419',title:'Scheduled job runs on time under load',desc:'Cron tasks not delayed by traffic',category:'Non-Functional',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC420',title:'Search index returns results under 300ms at scale',desc:'Full-text search SLA at 1M records',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  // Reliability & Availability
+  {id:'TC421',title:'System achieves 99.9% uptime SLA over 30 days',desc:'Downtime under 43 minutes per month',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC422',title:'Automatic failover switches to standby within 30s',desc:'HA failover time measured and validated',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC423',title:'System restarts cleanly after unexpected shutdown',desc:'No data corruption on crash recovery',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC424',title:'Health check endpoint returns 200 when healthy',desc:'/health or /status endpoint responds correctly',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC425',title:'Circuit breaker opens after 5 downstream failures',desc:'Cascading failure prevented',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC426',title:'Retry logic handles transient network errors',desc:'3 retries with exponential backoff',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC427',title:'Dead letter queue captures failed message processing',desc:'Unprocessed messages retained for replay',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC428',title:'Database replication lag under 5 seconds',desc:'Read replica data near real-time',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC429',title:'RPO (Recovery Point Objective) under 1 hour',desc:'Data loss window within SLA on disaster',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC430',title:'RTO (Recovery Time Objective) under 4 hours',desc:'Full system restore within SLA',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  // Scalability
+  {id:'TC431',title:'Horizontal scaling adds capacity without downtime',desc:'New nodes join cluster with zero-downtime',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC432',title:'Auto-scaling triggers at 70% CPU utilisation',desc:'New instances provisioned before saturation',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC433',title:'System handles 10× current data volume without schema changes',desc:'DB designed for data growth',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC434',title:'Sharding strategy tested at 100M records',desc:'Data distributed correctly across shards',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC435',title:'Queue-based architecture decouples producers from consumers',desc:'Message queue verified at 10k msgs/sec',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC436',title:'Cache hit ratio above 90% under scale',desc:'Redis/Memcache effective at high concurrency',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC437',title:'Read replicas distribute query load equally',desc:'Load balanced across replicas',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC438',title:'Microservices independently scalable',desc:'Each service scaled without affecting others',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC439',title:'Storage grows linearly with data volume',desc:'No unexpected storage amplification',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC440',title:'API gateway handles 10k req/sec with < 1% error rate',desc:'Gateway throughput validated',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  // Security Non-Functional
+  {id:'TC441',title:'Penetration test report shows no critical vulnerabilities',desc:'Annual pentest with clear/resolved findings',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC442',title:'OWASP Top 10 vulnerabilities all mitigated',desc:'Each OWASP item addressed in design',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC443',title:'TLS 1.2 minimum enforced, TLS 1.0/1.1 disabled',desc:'Old TLS versions blocked at load balancer',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC444',title:'Secrets not present in application logs',desc:'API keys, passwords absent from log files',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC445',title:'Dependency scan shows no high-severity CVEs',desc:'npm audit / OWASP dependency check clean',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC446',title:'SAST scan reports zero critical code issues',desc:'Static analysis tool finds no blockers',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC447',title:'Container image scan passes with no critical CVEs',desc:'Docker image vulnerabilities addressed',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC448',title:'Intrusion detection system fires alert on anomalous traffic',desc:'IDS/WAF detects port scan or injection attempt',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC449',title:'Encryption at rest verified for PII columns',desc:'Sensitive DB columns encrypted',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC450',title:'Encryption in transit verified for all API calls',desc:'Wireshark confirms no plain-text transmission',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  // Maintainability
+  {id:'TC451',title:'Code coverage above 80% for critical paths',desc:'Unit/integration tests cover main flows',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC452',title:'Build pipeline completes in under 10 minutes',desc:'CI/CD fast enough for rapid iteration',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC453',title:'No circular dependencies in module graph',desc:'Module structure analysed with madge',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC454',title:'Cyclomatic complexity below 10 per function',desc:'Functions not overly complex',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC455',title:'Technical debt ratio under 5% (SonarQube)',desc:'Measured debt within acceptable threshold',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC456',title:'API versioning allows backward-compatible changes',desc:'v1 clients unaffected by v2 additions',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC457',title:'Feature flags allow release without deployment',desc:'New features toggled via config, not code',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC458',title:'Database migrations are reversible',desc:'Down migrations tested and functional',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC459',title:'README provides accurate local setup guide',desc:'Fresh developer can run app in < 30 min',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC460',title:'Dependency updates automated via Dependabot/Renovate',desc:'Automated PRs for outdated packages',category:'Non-Functional',auth:'both',priority:'low',status:'pending'},
+  // Usability
+  {id:'TC461',title:'New user can complete onboarding in < 5 minutes',desc:'Onboarding flow timed with real users',category:'Non-Functional',auth:'unauthenticated',priority:'high',status:'pending'},
+  {id:'TC462',title:'Task completion rate above 90% in user testing',desc:'Usability sessions show high success rate',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC463',title:'System Usability Scale (SUS) score above 75',desc:'SUS questionnaire scores above "good" threshold',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC464',title:'Error recovery: user finds help text within 60 seconds',desc:'Help text and docs discoverable on error',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC465',title:'Undo action available for destructive operations',desc:'User can reverse accidental deletion',category:'Non-Functional',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC466',title:'Consistent terminology used across all screens',desc:'No conflicting labels for same concept',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC467',title:'User can change language without data loss',desc:'Language switch preserves form state',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC468',title:'Help documentation links are contextual',desc:'Help icon opens relevant docs page',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC469',title:'Onboarding tooltips dismissible and not intrusive',desc:'User can skip or defer onboarding steps',category:'Non-Functional',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC470',title:'Mobile UX tested with real thumb-zone analysis',desc:'Primary actions reachable by thumb',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  // Compatibility
+  {id:'TC471',title:'Application works on Windows 10 and 11',desc:'Functional testing on both Windows versions',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC472',title:'Application works on macOS 12, 13, 14',desc:'Tested on recent macOS versions',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC473',title:'Application works on Android 10+',desc:'Mobile web tested on Android 10 and above',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC474',title:'Application works on iOS 15+',desc:'Mobile web tested on iOS 15 and above',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC475',title:'Application works with Chrome 2 versions back',desc:'Current and two prior Chrome versions',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC476',title:'Application works with Firefox ESR',desc:'Extended support release compatibility',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC477',title:'PDF exports render correctly in Adobe Reader',desc:'PDF opened in Adobe Reader without issues',category:'Non-Functional',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC478',title:'CSV exports open correctly in Excel and Google Sheets',desc:'Columns aligned, encoding correct',category:'Non-Functional',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC479',title:'Email templates render in Outlook 2019 and Gmail',desc:'HTML email cross-client compatibility',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC480',title:'API responses compatible with OpenAPI 3.0 spec',desc:'Schema validation passes against OAS spec',category:'Non-Functional',auth:'authenticated',priority:'high',status:'pending'},
+  // Localization & Internationalisation
+  {id:'TC481',title:'All user-facing strings are externalized',desc:'No hardcoded text in source code',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC482',title:'Date and time displayed in user\'s timezone',desc:'Timestamps adjusted for local timezone',category:'Non-Functional',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC483',title:'Number formatting follows locale conventions',desc:'1.000,00 vs 1,000.00 based on locale',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC484',title:'Currency displayed with correct locale symbol',desc:'Locale-specific currency formatting',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC485',title:'Translation strings cover 100% of UI for supported locales',desc:'No untranslated keys in production bundles',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC486',title:'Translated strings do not overflow UI containers',desc:'German/French longer strings fit in buttons',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC487',title:'Pluralisation rules correct per locale',desc:'1 item vs 2 items vs 0 items handled',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC488',title:'Unicode characters display without encoding issues',desc:'Arabic, Chinese, emoji render correctly',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC489',title:'Locale-based sorting works for non-ASCII characters',desc:'ä, ö, ü sorted per German locale rules',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC490',title:'Week start day matches locale (Monday vs Sunday)',desc:'Calendar shows correct first day',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  // Accessibility
+  {id:'TC491',title:'WCAG 2.1 Level AA compliance verified by automated scan',desc:'axe-core or Lighthouse a11y score 90+',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC492',title:'Screen reader reads page title on navigation',desc:'VoiceOver/NVDA announces route changes',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC493',title:'All images have meaningful alt text',desc:'No empty alt on informative images',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC494',title:'Form errors announced to screen reader',desc:'ARIA live region fires on validation failure',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC495',title:'Entire application usable without a mouse',desc:'Keyboard-only navigation test passes',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC496',title:'Color contrast ratio 4.5:1 minimum for all text',desc:'Contrast checker confirms WCAG AA',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC497',title:'Dynamic content updates announced via ARIA live regions',desc:'Toast, badge count changes announced',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC498',title:'Heading hierarchy is logical (h1 → h2 → h3)',desc:'No skipped heading levels on any page',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC499',title:'Landmark regions present (main, nav, footer)',desc:'ARIA landmarks allow screen reader navigation',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC500',title:'Skip navigation link present at page top',desc:'"Skip to content" link available for keyboard users',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  // Observability & Monitoring
+  {id:'TC501',title:'Application error rate logged and alerted above 1%',desc:'Alert fires when error rate exceeds threshold',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC502',title:'Distributed tracing covers 100% of API requests',desc:'All requests traceable end-to-end',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC503',title:'Application metrics exported to Prometheus/Datadog',desc:'Custom business metrics tracked',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC504',title:'Log aggregation centralizes all service logs',desc:'ELK/CloudWatch/Loki collects all logs',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC505',title:'Alerting rules cover all P0 incident scenarios',desc:'On-call team notified on critical failures',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC506',title:'Audit trail retains events for 90 days',desc:'Log retention policy enforced',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC507',title:'Real user monitoring (RUM) captures Core Web Vitals',desc:'Field performance data collected from browsers',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC508',title:'Synthetic monitoring runs every 5 minutes',desc:'Uptime checks from multiple regions',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC509',title:'Dashboard shows live request rate and error rate',desc:'Grafana/Datadog dashboard updated in real-time',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC510',title:'Deployment events annotated in monitoring dashboards',desc:'Deploys marked on time-series graphs',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  // Compliance & Legal
+  {id:'TC511',title:'GDPR consent banner shown on first visit (EU)',desc:'Cookie consent captured before tracking',category:'Non-Functional',auth:'unauthenticated',priority:'critical',status:'pending'},
+  {id:'TC512',title:'User data export (DSAR) available within 30 days',desc:'Data portability endpoint functional',category:'Non-Functional',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC513',title:'Right to erasure deletes all PII within 30 days',desc:'Deletion request fully purges user data',category:'Non-Functional',auth:'authenticated',priority:'critical',status:'pending'},
+  {id:'TC514',title:'Cookie categories settable independently',desc:'Analytics cookies opt-out works separately',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC515',title:'Privacy policy link visible in footer',desc:'Legal page accessible from every page',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC516',title:'Terms of service version tracked per user',desc:'User agreement version stored in DB',category:'Non-Functional',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC517',title:'Data retention policy enforced automatically',desc:'Old records purged per retention schedule',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC518',title:'PII not logged in application logs',desc:'Email, name, IP masked in log output',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC519',title:'Third-party sub-processors listed in privacy policy',desc:'All data processors disclosed',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC520',title:'Age verification gate present where required',desc:'Under-age users blocked from restricted content',category:'Non-Functional',auth:'unauthenticated',priority:'high',status:'pending'},
+  // Disaster Recovery
+  {id:'TC521',title:'Backup runs daily and is verified restorable',desc:'Backup integrity checked weekly',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC522',title:'DR runbook tested annually with full failover drill',desc:'End-to-end DR test executed and documented',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC523',title:'Multi-region active-passive failover works',desc:'Traffic rerouted to DR region within RTO',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC524',title:'Data restored from backup matches production',desc:'Row counts and checksums verified post-restore',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC525',title:'Runbook for common incidents documented and accessible',desc:'Ops team can follow runbook without SME',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC526',title:'Chaos engineering: random pod kill handled gracefully',desc:'Kubernetes pod failure does not cause outage',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC527',title:'Chaos engineering: network partition handled gracefully',desc:'Split-brain scenario does not corrupt data',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC528',title:'Game day simulation completed successfully',desc:'Team practiced incident response under stress',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC529',title:'Backup storage encrypted and offsite',desc:'Backups stored in different region/provider',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC530',title:'Notification sent to on-call when backup fails',desc:'Alert fires on backup job failure',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  // Environment & Deployment
+  {id:'TC531',title:'Staging environment mirrors production configuration',desc:'Same infra spec, different data',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC532',title:'Blue-green deployment completes with zero downtime',desc:'Traffic shifted without request loss',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC533',title:'Canary release rolls back automatically on error spike',desc:'Error rate > 5% triggers rollback',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC534',title:'Environment variables not committed to source control',desc:'.env files absent from git history',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC535',title:'Infrastructure as code templates versioned and reviewed',desc:'Terraform/CloudFormation changes go through PR',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC536',title:'Container resource limits defined per service',desc:'CPU and memory limits set in K8s manifests',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC537',title:'Immutable container images used in production',desc:'No SSH or exec into running containers',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC538',title:'Secrets stored in vault/secrets manager, not config files',desc:'AWS Secrets Manager / Vault integration confirmed',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC539',title:'Deployment pipeline has required approval gate for production',desc:'Manual approval before prod deploy',category:'Non-Functional',auth:'both',priority:'critical',status:'pending'},
+  {id:'TC540',title:'Post-deployment smoke tests run automatically',desc:'Basic health checks after each deployment',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  // Interoperability
+  {id:'TC541',title:'OAuth 2.0 / OIDC integration works with external IdP',desc:'Login via enterprise SSO provider',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC542',title:'SAML SSO integration tested with Azure AD',desc:'Enterprise SSO login flow validated',category:'Non-Functional',auth:'both',priority:'high',status:'pending'},
+  {id:'TC543',title:'Webhook payloads match documented schema',desc:'Third-party consumers can parse events',category:'Non-Functional',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC544',title:'Public API backward-compatible for 2 major versions',desc:'v1 and v2 clients supported simultaneously',category:'Non-Functional',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC545',title:'GraphQL schema validated against client queries',desc:'No breaking changes in schema updates',category:'Non-Functional',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC546',title:'REST API adheres to JSON:API or HAL spec',desc:'Response envelope format consistent',category:'Non-Functional',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC547',title:'gRPC service contracts versioned with protobuf',desc:'Proto files versioned and pinned',category:'Non-Functional',auth:'authenticated',priority:'medium',status:'pending'},
+  {id:'TC548',title:'Third-party SDK integration tested with sandbox mode',desc:'Stripe/Twilio sandbox used in testing',category:'Non-Functional',auth:'authenticated',priority:'high',status:'pending'},
+  {id:'TC549',title:'API response content-type header set correctly',desc:'application/json or correct MIME type returned',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+  {id:'TC550',title:'ETag / Last-Modified headers enable client-side caching',desc:'Conditional GET reduces bandwidth',category:'Non-Functional',auth:'both',priority:'medium',status:'pending'},
+];
+
+const statuses=['pending','pass','fail','skip'];
+let currentStatusFilter='all', currentAuthFilter='all', currentSort={key:'id',dir:1};
+
+function getStatusBadge(s){
+  return {
+    pass:'<span class="badge badge-pass"><span class="badge-dot"></span>PASS</span>',
+    fail:'<span class="badge badge-fail"><span class="badge-dot"></span>FAIL</span>',
+    skip:'<span class="badge badge-skip"><span class="badge-dot"></span>SKIP</span>',
+    pending:'<span class="badge badge-pending"><span class="badge-dot"></span>PENDING</span>',
+  }[s]||'';
+}
+
+function getAuthBadge(a){
+  return {
+    authenticated:'<span class="badge badge-auth">✅ AUTH</span>',
+    unauthenticated:'<span class="badge badge-unauth">🚫 UNAUTH</span>',
+    both:'<span class="badge badge-both">↔ BOTH</span>',
+  }[a]||'';
+}
+
+function getPriBadge(p){
+  return {
+    critical:'<span class="priority-badge p-critical">CRITICAL</span>',
+    high:'<span class="priority-badge p-high">HIGH</span>',
+    medium:'<span class="priority-badge p-medium">MEDIUM</span>',
+    low:'<span class="priority-badge p-low">LOW</span>',
+  }[p]||'';
+}
+
+function cycleStatus(id){
+  const tc=T.find(t=>t.id===id);
+  if(!tc)return;
+  tc.status=statuses[(statuses.indexOf(tc.status)+1)%statuses.length];
+  updateStats(); applyFilters();
+}
+
+function renderTable(data){
+  document.getElementById('testBody').innerHTML=data.map(tc=>`
+    <tr>
+      <td><span class="tc-id">${tc.id}</span></td>
+      <td><div class="tc-title">${tc.title}</div><div class="tc-desc">${tc.desc}</div></td>
+      <td><span class="category-tag">${tc.category}</span></td>
+      <td>${getAuthBadge(tc.auth)}</td>
+      <td>${getPriBadge(tc.priority)}</td>
+      <td>${getStatusBadge(tc.status)}</td>
+      <td><button class="action-btn" onclick="cycleStatus('${tc.id}')">▶ Cycle</button></td>
+    </tr>`).join('');
+
+  document.getElementById('mobileCards').innerHTML=data.map(tc=>`
+    <div class="m-card">
+      <div class="m-card-top">
+        <span class="m-card-id">${tc.id}</span>
+        ${getStatusBadge(tc.status)}
+      </div>
+      <div class="m-card-title">${tc.title}</div>
+      <div class="m-card-desc">${tc.desc}</div>
+      <div class="m-card-tags">
+        <span class="category-tag">${tc.category}</span>
+        ${getAuthBadge(tc.auth)}
+        ${getPriBadge(tc.priority)}
+      </div>
+      <div class="m-card-footer">
+        <button class="action-btn" onclick="cycleStatus('${tc.id}')">▶ Cycle Status</button>
+      </div>
+    </div>`).join('');
+}
+
+function updateStats(){
+  const pass=T.filter(t=>t.status==='pass').length;
+  const fail=T.filter(t=>t.status==='fail').length;
+  const skip=T.filter(t=>t.status==='skip').length;
+  const pending=T.filter(t=>t.status==='pending').length;
+  const total=T.length, executed=pass+fail+skip;
+  document.getElementById('cnt-all').textContent=total;
+  document.getElementById('cnt-pass').textContent=pass;
+  document.getElementById('cnt-fail').textContent=fail;
+  document.getElementById('cnt-skip').textContent=skip;
+  document.getElementById('cnt-pending').textContent=pending;
+  document.getElementById('h-pass').textContent=`${pass} Pass`;
+  document.getElementById('h-fail').textContent=`${fail} Fail`;
+  document.getElementById('h-skip').textContent=`${skip} Skip`;
+  document.getElementById('h-pending').textContent=`${pending} Pending`;
+  document.getElementById('progress-pct').textContent=`${executed} / ${total} executed`;
+  document.getElementById('bar-pass').style.width=`${(pass/total)*100}%`;
+  document.getElementById('bar-fail').style.width=`${(fail/total)*100}%`;
+  document.getElementById('bar-skip').style.width=`${(skip/total)*100}%`;
+}
+
+function filterStatus(s){
+  currentStatusFilter=s;
+  ['all','pass','fail','skip','pending'].forEach(x=>document.getElementById(`fb-${x}`).classList.toggle('active',x===s));
+  applyFilters();
+}
+
+function filterAuth(a){
+  currentAuthFilter=a;
+  ['all','authenticated','unauthenticated','both'].forEach(x=>document.getElementById(`fab-${x}`).classList.toggle('active',x===a));
+  applyFilters();
+}
+
+function applyFilters(){
+  const q=document.getElementById('searchBox').value.toLowerCase();
+  const cat=document.getElementById('catFilter').value;
+  const filtered=T.filter(tc=>{
+    const ms=currentStatusFilter==='all'||tc.status===currentStatusFilter;
+    const mc=!cat||tc.category===cat;
+    const ma=currentAuthFilter==='all'||tc.auth===currentAuthFilter;
+    const mq=!q||tc.id.toLowerCase().includes(q)||tc.title.toLowerCase().includes(q)||tc.desc.toLowerCase().includes(q)||tc.category.toLowerCase().includes(q)||tc.auth.toLowerCase().includes(q);
+    return ms&&mc&&ma&&mq;
+  });
+  const sorted=[...filtered].sort((a,b)=>(a[currentSort.key]||'').localeCompare(b[currentSort.key]||'')*currentSort.dir);
+  renderTable(sorted);
+}
+
+function sortTable(key){
+  currentSort.dir=currentSort.key===key?currentSort.dir*-1:1;
+  currentSort.key=key;
+  applyFilters();
+}
+
+function initCategories(){
+  const cats=[...new Set(T.map(t=>t.category))].sort();
+  const sel=document.getElementById('catFilter');
+  cats.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;sel.appendChild(o);});
+}
+
+initCategories(); updateStats(); applyFilters();
+</script>
+</body>
+</html>
